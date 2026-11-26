@@ -1,0 +1,5 @@
+burst_id,selection_method,experiment_type,selected_reference_index,psnr_gain_vs_frame0,ssim_gain_vs_frame0,lpips_improvement_vs_frame0,alpha,evaluation_method
+0008_0000,frame0,adaptive_reference_selection,0,0.0,0.0,0.0,,v2_reverse_shift_control
+0008_0000,gbrs,adaptive_reference_selection,7,-0.08668989797525484,-0.00011106994416987259,2.0191720169451116e-05,,v2_reverse_shift_control
+0008_0000,algorithm2,adaptive_reference_selection,0,0.0,0.0,0.0,,v2_reverse_shift_control
+0008_0000,algorithm3,iterative_reference_refinement,,-0.19119529853427508,-0.00035189257727730183,-0.00012712509164379722,0.25,same_reference_pair
