@@ -29,56 +29,67 @@ frame 0 turns out to be the worst reference on average, and frames near the midd
 
 ## Architecture and data flow
 
+Each method produces its own reconstruction. The three selectors each pick a frame from the burst, that frame is
+moved to the front, and the burst goes through Burstormer. Algorithm 3 instead builds a new reference from the
+frame-0 output and runs the model a second time.
+
 ```mermaid
 flowchart LR
     IN["BurstSR burst<br/>14 RAW frames<br/>packed RGGB 4×80×80"]
     GT["DSLR ground truth<br/>registered to frame 0"]
 
-    subgraph P1["Part 1: reference selection"]
-        direction TB
-        SEL{"Selector<br/>frame 0 / GBRS / Algorithm 2"}
-        REO["Reorder burst<br/>chosen frame first"]
-        SEL --> REO
+    subgraph B0["Baseline"]
+        direction LR
+        A0["Frame 0"] --> R0["Reorder:<br/>frame 0 first"] --> M0["Burstormer"] --> O0["Frame-0<br/>output"]
     end
 
-    subgraph NET["Burstormer (unchanged)"]
-        direction TB
-        F["Feature extraction"] --> AL["Deformable alignment<br/>to the reference"]
-        AL --> FU["Burst feature fusion"]
-        FU --> UP["Progressive upsampling ×8"]
+    subgraph B1["Algorithm 1: GBRS"]
+        direction LR
+        A1["Pick the frame with the<br/>strongest coherent gradients"] --> R1["Reorder:<br/>chosen frame first"] --> M1["Burstormer"] --> O1["GBRS<br/>output"]
     end
 
-    subgraph P2["Part 2: Algorithm 3"]
-        direction TB
-        PR["RGB output → pseudo-RAW"] --> BL["Blend with frame 0<br/>α = 0.25"]
-        BL --> NET2["Burstormer<br/>second pass"]
+    subgraph B2["Algorithm 2"]
+        direction LR
+        A2["Pick the central,<br/>exposure-consistent frame"] --> R2["Reorder:<br/>chosen frame first"] --> M2["Burstormer"] --> O2["Algorithm 2<br/>output"]
     end
 
-    subgraph EV["Evaluation"]
-        direction TB
-        SC["Shift control<br/>move output back to frame 0's view"]
-        SR["Same-reference comparison"]
-        MET["PSNR · SSIM · LPIPS gain<br/>vs frame 0"]
-        SC --> MET
-        SR --> MET
+    subgraph B3["Algorithm 3"]
+        direction LR
+        P3["Frame-0 output →<br/>pseudo-RAW"] --> BL["Blend with frame 0<br/>α = 0.25"] --> M3["Burstormer<br/>second pass"] --> O3["Algorithm 3<br/>output"]
     end
 
-    IN --> SEL
-    REO --> NET
-    NET -->|"RGB 3×640×640"| SC
-    NET -->|"frame-0 output"| PR
+    IN --> A0
+    IN --> A1
+    IN --> A2
+    O0 --> P3
     IN -->|"frames 1-13 unchanged"| BL
-    NET2 --> SR
+
+    SC["Shift control<br/>move back to frame 0's view,<br/>score against ground truth"]
+    SR["Same-reference comparison<br/>over the shared region"]
+    O0 --> SC
+    O1 --> SC
+    O2 --> SC
+    O0 --> SR
+    O3 --> SR
     GT --> SC
     GT --> SR
-    MET --> CSV[("per_burst.csv<br/>+ comparison images")]
+    SC --> CSV[("per_burst.csv<br/>PSNR · SSIM · LPIPS gain<br/>vs frame 0, per method")]
+    SR --> CSV
 ```
 
-`Track_2_evaluation.py` runs this whole pipeline. For each burst it runs every selector, reconstructs each distinct
-chosen reference once (frame 0 is always among them), scores the Part 1 outputs with the shift control, and then runs
-Algorithm 3 from the cached frame-0 output. Algorithm 3 keeps frame 0's viewpoint, so it is scored against the
-frame-0 output directly, over the region both share. The network itself is shown in
-[block_diagram.png](block_diagram.png).
+`Track_2_evaluation.py` runs this whole pipeline for each burst. If two selectors pick the same frame, the model runs
+once for that frame and both methods share the output. GBRS and Algorithm 2 outputs are scored against the frame-0
+output with the shift control. Algorithm 3 keeps frame 0's viewpoint, so it is compared with the frame-0 output
+directly, over the region both share.
+
+Inside each Burstormer box, the network is unchanged:
+
+```mermaid
+flowchart LR
+    B["Burst,<br/>reference first"] --> F["Feature<br/>extraction"] --> AL["Deformable alignment<br/>to the reference"] --> FU["Burst feature<br/>fusion"] --> UP["Progressive<br/>upsampling ×8"] --> O["RGB<br/>3×640×640"]
+```
+
+The full network is shown in [block_diagram.png](block_diagram.png).
 
 ## Results so far
 
