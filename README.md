@@ -2,20 +2,20 @@
 
 *University of Toronto, CSC2529: Computational Imaging, Fall 2026*
 
-This project builds on [Burstormer](https://arxiv.org/pdf/2304.01194.pdf) (Dudhane et al., CVPR 2023), a transformer
-for burst image restoration. Burstormer aligns every frame of a burst to one reference frame and reconstructs the
-scene as that frame sees it. The released model always uses the first frame. We ask whether a better choice of
-reference, or a refined reference, improves real-world burst super-resolution (BurstSR, NTIRE 2021 Track 2), without
-changing the network.
+This project builds on [Burstormer](https://arxiv.org/pdf/2304.01194.pdf) (Dudhane et al., CVPR 2023) [1], a
+transformer for burst image restoration. Burstormer aligns every frame of a burst to one reference frame and
+reconstructs the scene as that frame sees it. The released model always uses the first frame. We ask whether a better
+choice of reference, or a refined reference, improves real-world burst super-resolution (BurstSR [2], NTIRE 2021
+Track 2), without changing the network. Numbers in brackets refer to the [References](#references) at the bottom.
 
 ## What we are doing
 
 | | Approach | Idea | Code |
 |---|---|---|---|
 | Baseline | Frame 0 | Burstormer's default: the first captured frame is the reference | |
-| **Part 1** | Algorithm 1: Gradient-Based Reference Selection (GBRS) | Pick the frame with the strongest coherent gradient structure (Zhu & Milanfar, 2010), which is sharp without rewarding noise | `reference_selection/algorithm1.py` |
-| **Part 1** | Algorithm 2: Central, exposure-consistent selection | Pick the healthy frame closest to the centre of the burst's motion whose brightness matches the burst | `reference_selection/algorithm2.py` |
-| **Part 2** | Algorithm 3: Iterative reference refinement | Turn Burstormer's first output back into a pseudo-RAW frame, blend it with frame 0 (α = 0.25) and run the network a second time | `reference_selection/algorithm3.py` |
+| **Part 1** | Algorithm 1: Gradient-Based Reference Selection (GBRS) | Pick the frame with the strongest coherent gradient structure, using the no-reference quality measure of Zhu & Milanfar [3], which is sharp without rewarding noise | `reference_selection/algorithm1.py` |
+| **Part 1** | Algorithm 2: Central, exposure-consistent selection | Pick the healthy frame closest to the centre of the burst's motion whose brightness matches the burst. The brightness criterion follows Buades et al. [4], who take the middle-exposed frame as reference and normalise every frame to its exposure; HDR+ [5] also chooses its reference from within the burst | `reference_selection/algorithm2.py` |
+| **Part 2** | Algorithm 3: Iterative reference refinement | Turn Burstormer's first output back into a pseudo-RAW frame, blend it with frame 0 (α = 0.25) and run the network a second time, in the spirit of iterative super-resolution [6, 7] | `reference_selection/algorithm3.py` |
 
 Part 1 only chooses a frame. The chosen frame is moved to the front of the burst and the other 13 keep their capture
 order, so the trained model is used as is. Selectors see only the input burst, never the ground truth.
@@ -131,7 +131,7 @@ is required.
 3. **Weights.** Download `burstormer_burstsr_train.pth` from the
    [t02-burstsr-v1 release](https://github.com/lzgonja/burstormer-optimization/releases/tag/t02-burstsr-v1) into
    `Trained_models/Real/`. This is Burstormer trained on the BurstSR train set
-   ([docs/BURSTSR_TRAINING.md](docs/BURSTSR_TRAINING.md)). The PWC-Net weights used for metric alignment are in
+   ([docs/BURSTSR_TRAINING.md](docs/BURSTSR_TRAINING.md)). The PWC-Net [8] weights used for metric alignment are in
    `pwcnet/`.
 
 ## Running
@@ -182,9 +182,30 @@ Burst De-noising/, Burst Enhancement/   Original Burstormer code, not used in th
 
 Questions: lana.zgonjanin@mail.utoronto.ca
 
-## Citation
+## References
 
-This project uses the Burstormer architecture and code:
+1. A. Dudhane, S. W. Zamir, S. Khan, F. S. Khan, M.-H. Yang, "Burstormer: Burst Image Restoration and Enhancement
+   Transformer," *CVPR*, 2023. [arXiv:2304.01194](https://arxiv.org/abs/2304.01194). The architecture and code this
+   project uses.
+2. G. Bhat, M. Danelljan, L. Van Gool, R. Timofte, "Deep Burst Super-Resolution," *CVPR*, 2021. The BurstSR dataset.
+3. X. Zhu, P. Milanfar, "Automatic Parameter Selection for Denoising Algorithms Using a No-Reference Measure of Image
+   Content," *IEEE Transactions on Image Processing*, 19(12):3116–3132, 2010.
+   [doi:10.1109/TIP.2010.2052820](https://doi.org/10.1109/TIP.2010.2052820). Basis of Algorithm 1.
+4. A. Buades, O. Martorell, M. Sánchez-Beeckman, "Joint denoising and HDR for RAW video sequences,"
+   [arXiv:2201.07066](https://arxiv.org/abs/2201.07066), 2022. Basis of Algorithm 2's brightness criterion: the
+   middle-exposed reference and exposure normalisation (Sec. 3.2). Its well-exposedness weight (Sec. 4) was tested and
+   dropped.
+5. S. W. Hasinoff, D. Sharlet, R. Geiss, A. Adams, J. T. Barron, F. Kainz, J. Chen, M. Levoy, "Burst photography for
+   high dynamic range and low-light imaging on mobile cameras," *ACM Transactions on Graphics (SIGGRAPH Asia)*,
+   35(6), 2016. HDR+, reference choice within the burst.
+6. C. Saharia, J. Ho, W. Chan, T. Salimans, D. J. Fleet, M. Norouzi, "Image Super-Resolution via Iterative
+   Refinement," [arXiv:2104.07636](https://arxiv.org/abs/2104.07636), 2021. Background for Algorithm 3.
+7. V. Bannore, L. Swierkowski, "An Iterative Approach to Image Super-Resolution," *Intelligent Information
+   Processing III (IFIP IIP)*, 2006. Background for Algorithm 3.
+8. D. Sun, X. Yang, M.-Y. Liu, J. Kautz, "PWC-Net: CNNs for Optical Flow Using Pyramid, Warping, and Cost Volume,"
+   *CVPR*, 2018. Alignment used inside the BurstSR metric.
+
+BibTeX for Burstormer, from its authors:
 
     @article{dudhane2023burstormer,
               title={Burstormer: Burst Image Restoration and Enhancement Transformer},
