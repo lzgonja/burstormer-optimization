@@ -1,82 +1,185 @@
-# Burstormer: Burst Image Restoration and Enhancement Transformer (CVPR 2023)
+# Reference-Frame Selection and Refinement for Burst Super-Resolution
 
-[![paper](https://img.shields.io/badge/arXiv-Paper-<COLOR>.svg)](https://arxiv.org/pdf/2304.01194.pdf)
+*University of Toronto, CSC2529: Computational Imaging, Fall 2026*
 
+This project builds on [Burstormer](https://arxiv.org/pdf/2304.01194.pdf) (Dudhane et al., CVPR 2023), a transformer
+for burst image restoration. Burstormer aligns every frame of a burst to one reference frame and reconstructs the
+scene as that frame sees it. The released model always uses the first frame. We ask whether a better choice of
+reference, or a refined reference, improves real-world burst super-resolution (BurstSR, NTIRE 2021 Track 2), without
+changing the network.
 
-#### News
-- **Feb 27, 2023:** Paper accepted at CVPR 2023 :tada:
+## What we are doing
 
-<hr />
+| | Approach | Idea | Code |
+|---|---|---|---|
+| Baseline | Frame 0 | Burstormer's default: the first captured frame is the reference | |
+| **Part 1** | Algorithm 1: Gradient-Based Reference Selection (GBRS) | Pick the frame with the strongest coherent gradient structure (Zhu & Milanfar, 2010), which is sharp without rewarding noise | `reference_selection/algorithm1.py` |
+| **Part 1** | Algorithm 2: Central, exposure-consistent selection | Pick the healthy frame closest to the centre of the burst's motion whose brightness matches the burst | `reference_selection/algorithm2.py` |
+| **Part 2** | Algorithm 3: Iterative reference refinement | Turn Burstormer's first output back into a pseudo-RAW frame, blend it with frame 0 (α = 0.25) and run the network a second time | `reference_selection/algorithm3.py` |
 
-> **Abstract:** *On a shutter press, modern handheld cameras capture multiple images in rapid succession and merge them to generate a single image. However, individual frames in a burst are misaligned due to inevitable motions and contain multiple degradations. The challenge is to properly align the
-successive image shots and merge their complimentary information to achieve high-quality outputs. Towards this direction, we propose Burstormer: a novel
-transformer-based architecture for burst image restoration and enhancement. In comparison to existing works, our approach exploits multi-scale local and non-local features to achieve improved alignment and feature fusion. Our key idea is to enable inter-frame communication in the burst neighborhoods for information aggregation and progressive fusion while modeling the burst-wide context. However, the input burst frames need to be properly aligned before fusing their information. Therefore, we propose an enhanced deformable alignment module for aligning burst features with regards to the reference frame. Unlike existing methods, the proposed alignment module not only aligns burst features but also exchanges feature information and maintains focused communication with the reference frame through the proposed referencebased feature enrichment mechanism, which facilitates handling complex motions. After multi-level alignment and enrichment, we re-emphasize on inter-frame communication within burst using a cyclic burst sampling module. Finally, the inter-frame information is aggregated using the proposed burst feature fusion module followed by progressive upsampling. Our Burstormer outperforms state-ofthe-art methods on burst super-resolution, burst denoising and burst low-light enhancement.*
-<hr />
+Part 1 only chooses a frame. The chosen frame is moved to the front of the burst and the other 13 keep their capture
+order, so the trained model is used as is. Selectors see only the input burst, never the ground truth.
 
-## Reference-Frame Selection and Refinement for Burst Super-Resolution
+**Why scoring needs care.** The BurstSR ground truth is a DSLR image registered to frame 0. An output built on another
+reference is displaced by a few to over a hundred output pixels, and the standard metric penalises it for that
+position alone. Our **shift control** removes the penalty: it estimates the geometry between the frame-0 output and
+the frame-k output, moves the frame-k output back into frame 0's position, and scores it there. Once corrected,
+frame 0 turns out to be the worst reference on average, and frames near the middle of the burst the best. Details:
+[docs/SHIFT_CONTROL.md](docs/SHIFT_CONTROL.md) and [docs/SHIFT_CONTROL_VALIDATION.md](docs/SHIFT_CONTROL_VALIDATION.md).
 
-*University of Toronto — CSC2529: Computational Imaging, Fall 2026*
+## Architecture and data flow
 
-This project extends Burstormer to investigate whether changing its reference-frame strategy can improve burst super-resolution. While the original model uses the first frame of each burst as its reference, we explore two approaches: adaptive reference-frame selection and iterative reference-frame refinement.
+```mermaid
+flowchart LR
+    IN["BurstSR burst<br/>14 RAW frames<br/>packed RGGB 4×80×80"]
+    GT["DSLR ground truth<br/>registered to frame 0"]
 
-### Approach
+    subgraph P1["Part 1: reference selection"]
+        direction TB
+        SEL{"Selector<br/>frame 0 / GBRS / Algorithm 2"}
+        REO["Reorder burst<br/>chosen frame first"]
+        SEL --> REO
+    end
 
-**Part 1 — Adaptive Reference-Frame Selection**
+    subgraph NET["Burstormer (unchanged)"]
+        direction TB
+        F["Feature extraction"] --> AL["Deformable alignment<br/>to the reference"]
+        AL --> FU["Burst feature fusion"]
+        FU --> UP["Progressive upsampling ×8"]
+    end
 
-We evaluate two algorithms that select a reference from the original 14-frame burst: Gradient-Based Reference Selection (GBRS) and Central, Exposure-Consistent Selection (the healthy frame closest to the burst's motion centre whose brightness matches the burst). Each selected reference is moved to the first position before being passed into Burstormer, without modifying the model architecture.
+    subgraph P2["Part 2: Algorithm 3"]
+        direction TB
+        PR["RGB output → pseudo-RAW"] --> BL["Blend with frame 0<br/>α = 0.25"]
+        BL --> NET2["Burstormer<br/>second pass"]
+    end
 
-Reconstruction quality is evaluated using a shift-control method that accounts for positional bias between different reference frames. Performance is measured as the corrected PSNR, SSIM and LPIPS gains relative to the fixed frame-0 baseline (for LPIPS, the reduction).
+    subgraph EV["Evaluation"]
+        direction TB
+        SC["Shift control<br/>move output back to frame 0's view"]
+        SR["Same-reference comparison"]
+        MET["PSNR · SSIM · LPIPS gain<br/>vs frame 0"]
+        SC --> MET
+        SR --> MET
+    end
 
-**Part 2 — Iterative Reference-Frame Refinement**
-
-Algorithm 3 takes Burstormer's initial reconstruction, converts it into an approximate RAW reference, and blends it with the original frame 0 (α = 0.25). The modified burst is then passed through Burstormer a second time, keeping the other 13 frames unchanged.
-
-Performance is measured using the PSNR, SSIM and LPIPS gains relative to the frame-0 baseline over a shared valid image region.
-
-### Running the Evaluation
-
-Both approaches are integrated into `Burst Super-resolution/Track_2_evaluation.py`. A single execution runs all methods, with Algorithm 3 reusing the cached frame-0 reconstruction. The pipeline requires the BurstSR dataset, a trained Burstormer checkpoint, and a compatible CUDA environment.
-
-Outputs are saved under `Results/Real/Testing Phase/`:
-
-- **Reconstructed images:** Individual 16-bit PNGs for each burst and method (frame 0, GBRS, Algorithm 2, and Algorithm 3).
-- **`per_burst.csv`:** Reference indices (where applicable), PSNR and SSIM gains and LPIPS improvements relative to frame 0, blending factors, and evaluation methods.
-
-## Network Architecture
-
-<img src = 'block_diagram.png'> 
-
-## Installation
-
-See [install.yml](install.yml) for the installation of dependencies required to run Burstormer.
+    IN --> SEL
+    REO --> NET
+    NET -->|"RGB 3×640×640"| SC
+    NET -->|"frame-0 output"| PR
+    IN -->|"frames 1-13 unchanged"| BL
+    NET2 --> SR
+    GT --> SC
+    GT --> SR
+    MET --> CSV[("per_burst.csv<br/>+ comparison images")]
 ```
-conda env create -f install.yml
+
+`Track_2_evaluation.py` runs this whole pipeline. For each burst it runs every selector, reconstructs each distinct
+chosen reference once (frame 0 is always among them), scores the Part 1 outputs with the shift control, and then runs
+Algorithm 3 from the cached frame-0 output. Algorithm 3 keeps frame 0's viewpoint, so it is scored against the
+frame-0 output directly, over the region both share. The network itself is shown in
+[block_diagram.png](block_diagram.png).
+
+## Results so far
+
+Shift-corrected gain over frame 0 on 40 held-out test bursts, with 95% bootstrap intervals over bursts. Positive is
+better (for LPIPS, a reduction).
+
+| Method | PSNR (dB) | SSIM (×1e-3) | LPIPS (×1e-3) |
+|---|---|---|---|
+| Algorithm 1 (GBRS) | +0.059 [+0.005, +0.118] | +0.019 [-0.091, +0.149] | +0.928 [+0.278, +1.652] |
+| **Algorithm 2** | **+0.127 [+0.056, +0.204]** | **+0.217 [+0.020, +0.425]** | **+1.369 [+0.525, +2.269]** |
+| Oracle (best frame per burst, uses ground truth) | +0.276 | +0.585 | +3.145 |
+
+- Algorithm 2 is statistically tied with always using a middle frame on clean bursts. Its adaptivity matters when
+  motion is uneven or the central frame is damaged (noise, blur, wrong exposure), where it falls back to a healthy
+  neighbour.
+- Algorithm 3 has not improved on the baseline yet. A larger share of the synthetic reference makes all three metrics
+  worse, which points at the approximate RGB-to-RAW conversion.
+- On bursts with scene motion (wind-blown foliage, camera rotation) all methods lose a little to frame 0.
+
+Full method descriptions and results: [ALGORITHMS.md](ALGORITHMS.md) and [docs/ALGORITHM2.md](docs/ALGORITHM2.md).
+
+## Setup
+
+All commands run from `Burst Super-resolution/`. Tested on Windows 11, Python 3.14 and an RTX 4070 Super; a CUDA GPU
+is required.
+
+1. **Environment.** Install PyTorch with CUDA, then the pinned dependencies:
+   ```
+   pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+   pip install -r requirements-ref-frame.txt
+   ```
+   The original Burstormer conda environment is in [install.yml](install.yml).
+2. **Data.** Download the BurstSR train and val sets into `burstsr_dataset/`:
+   ```
+   python scripts/download_burstsr_dataset.py .
+   ```
+   The val split is what we evaluate on. `splits/dev.txt` and `splits/test.txt` define the scenes used for tuning
+   and for the reported numbers.
+3. **Weights.** Download `burstormer_burstsr_train.pth` from the
+   [t02-burstsr-v1 release](https://github.com/lzgonja/burstormer-optimization/releases/tag/t02-burstsr-v1) into
+   `Trained_models/Real/`. This is Burstormer trained on the BurstSR train set
+   ([docs/BURSTSR_TRAINING.md](docs/BURSTSR_TRAINING.md)). The PWC-Net weights used for metric alignment are in
+   `pwcnet/`.
+
+## Running
+
 ```
+python Track_2_evaluation.py                     # all methods, every val burst
+python Track_2_evaluation.py --skip_algorithm3   # Part 1 only
+```
+
+Outputs go to `Results/Real/Testing Phase/`:
+
+- `per_burst.csv`: one row per burst and method, with the selected reference index, the PSNR and SSIM gains and the
+  LPIPS improvement over frame 0, α for Algorithm 3, and the evaluation method used.
+- `Visualizations/<burst>/`: the ground truth, each method's reconstruction, and a side-by-side `comparison.jpg`.
+
+Other entry points:
+
+| Script | Purpose |
+|---|---|
+| `shift_control.py` | Score all 14 references of each burst with the shift control; its `per_burst.csv` serves as labels |
+| `score_ref_selectors.py --labels <per_burst.csv>` | Score selectors against those labels in seconds, without running the network |
+| `shift_control_benchmark.py` | Known-answer benchmark that checks how accurately the shift control recovers the position penalty |
+| `reference_frame_sweep.py` | Uncorrected sweep over reference frames ([docs/REFERENCE_FRAME_SWEEP.md](docs/REFERENCE_FRAME_SWEEP.md)) |
+| `python -m pytest tests` | Unit tests for the selectors, the pipeline integration and the shift geometry |
+
+## Repository layout
+
+```
+Burst Super-resolution/       Track 2 (real BurstSR): all of our work
+  reference_selection/        Algorithms 1-3 and the shared selection interface
+  Track_2_evaluation.py       Main experiment pipeline
+  Track_2_visualization.py    Comparison images
+  shift_control.py            Position-corrected scoring
+  shift_geometry.py           Geometry estimation and warping used by the shift control
+  Network_Real_burstSR.py     Burstormer model for real bursts
+  datasets/, utils/, pwcnet/  Data loading, metrics, alignment network
+  splits/, tests/             Scene splits and unit tests
+docs/                         Method notes, validation and dated experiment logs
+ALGORITHMS.md                 The three algorithms in detail
+Burst De-noising/, Burst Enhancement/   Original Burstormer code, not used in this project
+```
+
+## Team
+
+- Lana Zgonjanin: Algorithm 1 (GBRS)
+- Stanley Cao: Algorithm 2 and the shift control
+- Victoria Kreinin: Algorithm 3
+
+Questions: lana.zgonjanin@mail.utoronto.ca
 
 ## Citation
-If you use Burstormer, please consider citing:
-    
+
+This project uses the Burstormer architecture and code:
+
     @article{dudhane2023burstormer,
               title={Burstormer: Burst Image Restoration and Enhancement Transformer},
               author={Dudhane, Akshay and Zamir, Syed Waqas and Khan, Salman and Khan, Fahad Shahbaz and Yang, Ming-Hsuan},
               journal={arXiv preprint arXiv:2304.01194},
               year={2023}
             }
-            
-Also, check our CVPR-22 paper: Burst Image Restoration and Enhancement
 
-Code is available [here](https://github.com/akshaydudhane16/BIPNet)
-    
-    @inproceedings{dudhane2022burst,
-                    title={Burst image restoration and enhancement},
-                    author={Dudhane, Akshay and Zamir, Syed Waqas and Khan, Salman and Khan, Fahad Shahbaz and Yang, Ming-Hsuan},
-                    booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition},
-                    pages={5759--5768},
-                    year={2022}
-                  }
-
-## Contact
-Should you have any question, please contact lana.zgonjanin@mail.utoronto.ca
-
-
-**Acknowledgment:** This code is based on the [NTIRE21_BURSTSR](https://github.com/goutamgmb/NTIRE21_BURSTSR) toolbox.
+Burstormer's code is based on the [NTIRE21_BURSTSR](https://github.com/goutamgmb/NTIRE21_BURSTSR) toolbox.
