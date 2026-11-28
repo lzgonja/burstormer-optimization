@@ -165,9 +165,9 @@ Burst De-noising/, Burst Enhancement/   Original Burstormer code, not used in th
 
 ## Team
 
-- Lana Zgonjanin: Algorithm 1 (GBRS)
-- Stanley Cao: Algorithm 2 and the shift control
-- Victoria Kreinin: Algorithm 3
+- Lana Zgonjanin: 
+- Stanley Cao: 
+- Victoria Kreinin: 
 
 Questions: lana.zgonjanin@mail.utoronto.ca
 
