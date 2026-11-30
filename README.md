@@ -1,4 +1,4 @@
-# Reference-Frame Selection and Refinement for Burst Super-Resolution
+# ReFrame: Reference-Frame Selection and Refinement for Burst Super-Resolution
 
 *University of Toronto, CSC2529: Computational Imaging, Fall 2026*
 
@@ -176,11 +176,10 @@ Burst De-noising/, Burst Enhancement/   Original Burstormer code, not used in th
 
 ## Team
 
-- Lana Zgonjanin: 
-- Stanley Cao: 
-- Victoria Kreinin: 
+- Stanley Cao 
+- Victoria Kreinin
+- Lana Zgonjanin
 
-Questions: lana.zgonjanin@mail.utoronto.ca
 
 ## References
 
