@@ -1,6 +1,7 @@
 # Datasets and model weights (large, downloaded separately)
 Burst Super-resolution/burstsr_dataset/
 Burst Super-resolution/reds_dataset/
+Burst Super-resolution/RefBSR/
 Burst Super-resolution/pwcnet/*.pth
 Burst Super-resolution/Trained_models/
 

@@ -14,6 +14,7 @@ import torch
 from torch.utils.data import DataLoader, Subset
 
 from datasets.burstsr_dataset import BurstSRDataset
+from datasets.refbsr_dataset import RefBSRDataset
 from Network_Real_burstSR import Base_Model
 from pwcnet.pwcnet import PWCNet
 from reference_frame_sweep import FastAlignedMetrics
@@ -57,6 +58,12 @@ parser.add_argument(
     type=int,
     default=None,
     help="Maximum number of images/bursts to evaluate. Runs the entire dataset if omitted.",
+)
+parser.add_argument(
+    "--dataset",
+    default="burstsr",
+    choices=["burstsr", "refbsr"],
+    help="burstsr: BurstSR val (Samsung, ./burstsr_dataset). refbsr: RefBSR test (iPhone 14 Pro, ./RefBSR).",
 )
 parser.add_argument(
     "--selection_file",
@@ -262,9 +269,10 @@ class BurstSR_Test_Network:
         model.cuda()
 
         # Load the complete validation dataset.
-        full_test_dataset = BurstSRDataset(
-            root="./burstsr_dataset",
-            split="val",
+        dataset_class = RefBSRDataset if args.dataset == "refbsr" else BurstSRDataset
+        full_test_dataset = dataset_class(
+            root="./RefBSR" if args.dataset == "refbsr" else "./burstsr_dataset",
+            split="test" if args.dataset == "refbsr" else "val",
             burst_size=14,
             crop_sz=80,
             random_flip=False,

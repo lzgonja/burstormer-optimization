@@ -31,6 +31,7 @@ import cv2
 import numpy as np
 
 from datasets.burstsr_dataset import BurstSRDataset
+from datasets.refbsr_dataset import RefBSRDataset
 
 
 NUM_FRAMES = 14
@@ -285,17 +286,21 @@ def write_csv(path, rows, fields):
 
 def main():
     parser = argparse.ArgumentParser(description="Rank BurstSR bursts by camera motion and scene motion.")
-    parser.add_argument("--data_root", default="./burstsr_dataset", type=str)
+    parser.add_argument("--dataset", default="burstsr", choices=["burstsr", "refbsr"],
+                        help="burstsr: BurstSR val (Samsung). refbsr: RefBSR test (iPhone 14 Pro).")
+    parser.add_argument("--data_root", default=None, type=str,
+                        help="Defaults to ./burstsr_dataset or ./RefBSR, depending on --dataset.")
     parser.add_argument("--out_dir", default="./Results/Real/burst_motion_analysis", type=str)
     parser.add_argument("--limit", default=0, type=int, help="Number of bursts to process. 0 means all bursts.")
     parser.add_argument("--self_test", default=0, type=int, metavar="N",
                         help="Instead of ranking, test the scene score on N bursts with planted motion.")
     args = parser.parse_args()
 
-    print("Loading validation dataset...")
-    dataset = BurstSRDataset(
-        root=args.data_root,
-        split="val",
+    print(f"Loading {args.dataset} dataset...")
+    dataset_class = RefBSRDataset if args.dataset == "refbsr" else BurstSRDataset
+    dataset = dataset_class(
+        root=args.data_root or ("./RefBSR" if args.dataset == "refbsr" else "./burstsr_dataset"),
+        split="test" if args.dataset == "refbsr" else "val",
         burst_size=NUM_FRAMES,
         crop_sz=PACKED_SIZE,
         random_flip=False,

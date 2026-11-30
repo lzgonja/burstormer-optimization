@@ -87,6 +87,14 @@ def load_model(weights):
         # Upsample the reference frame's R, G, B planes: tests the pipeline without weights.
         return lambda burst: F.interpolate(burst[:, 0, [0, 1, 3]], scale_factor=8, mode="bilinear",
                                            align_corners=False)
+    if weights.endswith(".pth"):
+        # Track 2 real-data model (same 4-channel RAW input and 8x output). Its colour
+        # output is trained for BurstSR's Canon targets, so absolute PSNR on REDS is low;
+        # use it for gains between references, not for absolute quality.
+        from Network_Real_burstSR import Base_Model
+        model = Base_Model()
+        model.load_state_dict(torch.load(weights, map_location="cuda")["model_state_dict"])
+        return model.cuda().eval()
     from Network import burstormer
     model = burstormer.load_from_checkpoint(weights, map_location="cuda")
     return model.cuda().eval()
