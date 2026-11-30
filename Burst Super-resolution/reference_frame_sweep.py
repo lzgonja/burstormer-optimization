@@ -349,13 +349,13 @@ def verify_metrics(model: Base_Model, metrics: FastAlignedMetrics, alignment_net
 
 def main() -> None:
     parser = argparse.ArgumentParser(description='Sweep the reference frame for real BurstSR evaluation')
-    parser.add_argument('--weights', default='./Trained_models/Real/Burstormer.ckpt', type=str)
+    parser.add_argument('--weights', default='./Trained_models/Real/burstormer_burstsr_train.pth', type=str)
     parser.add_argument('--data_root', default='./burstsr_dataset', type=str)
     parser.add_argument('--pwcnet', default='./pwcnet/pwcnet-network-default.pth', type=str)
     parser.add_argument('--out_dir', default='./Results/Real/ref_frame_sweep', type=str)
     parser.add_argument('--refs', default=list(range(NUM_FRAMES)), type=int, nargs='+',
                         help='Reference frame indices to evaluate (default: all 14)')
-    parser.add_argument('--limit', default=None, type=int,
+    parser.add_argument('--limit', default=1, type=int,
                         help='Only evaluate N bursts, spread round-robin across the 23 scenes '
                              '(burst names are <scene>_<crop>, so the first N alphabetically would all be one scene)')
     parser.add_argument('--bursts_file', default=None, type=str,

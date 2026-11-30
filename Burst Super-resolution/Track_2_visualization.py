@@ -29,6 +29,8 @@ import torch
 from reference_frame_sweep import reorder
 from utils.metrics import AlignedPred
 from utils.postprocessing_functions import process_burstsr_image_rgb
+import matplotlib.pyplot as plt
+import pandas as pd
 
 
 def safe_name(name):
@@ -55,6 +57,108 @@ def to_srgb(image, meta, norm):
     rgb = np.round(rgb).clip(0, 255).astype(np.uint8)
 
     return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+# def save_metric_plots(metric_gains, burst_name, output_dir):
+#     """
+#     Save per-burst plots showing metric improvements relative to frame 0.
+
+#     All three metrics are represented so that positive = improvement:
+#       - PSNR gain: higher is better
+#       - SSIM gain: higher is better
+#       - LPIPS improvement: higher is better
+
+#     metric_gains format:
+#     {
+#         "Baseline (Frame 0)": {
+#             "psnr": 0.0,
+#             "ssim": 0.0,
+#             "lpips": 0.0
+#         },
+#         "Some method": {
+#             "psnr": 0.5,
+#             "ssim": 0.01,
+#             "lpips": 0.02
+#         }
+#     }
+#     """
+
+#     os.makedirs(output_dir, exist_ok=True)
+
+#     metric_info = {
+#         "psnr": {
+#             "title": "PSNR Improvement vs Frame 0",
+#             "ylabel": "PSNR gain (dB)",
+#             "filename": "psnr_gain.png"
+#         },
+#         "ssim": {
+#             "title": "SSIM Improvement vs Frame 0",
+#             "ylabel": "SSIM gain",
+#             "filename": "ssim_gain.png"
+#         },
+#         "lpips": {
+#             "title": "LPIPS Improvement vs Frame 0",
+#             "ylabel": "LPIPS improvement",
+#             "filename": "lpips_improvement.png"
+#         }
+#     }
+
+#     methods = list(metric_gains.keys())
+
+#     for metric, info in metric_info.items():
+
+#         values = [
+#             metric_gains[method][metric]
+#             for method in methods
+#         ]
+
+#         plt.figure(figsize=(max(9, len(methods) * 1.2), 5))
+
+#         bars = plt.bar(methods, values)
+
+#         # Zero means no change compared with frame 0.
+#         plt.axhline(y=0, linewidth=1)
+
+#         plt.title(f"{info['title']} — {burst_name}")
+#         plt.ylabel(info["ylabel"])
+#         plt.xticks(rotation=30, ha="right")
+#         plt.grid(axis="y", alpha=0.3)
+
+#         # Label each bar with its numerical value.
+#         for bar, value in zip(bars, values):
+
+#             label_offset = 0.02 * max(
+#                 max(abs(v) for v in values),
+#                 0.001
+#             )
+
+#             if value >= 0:
+#                 label_y = value + label_offset
+#                 vertical_alignment = "bottom"
+#             else:
+#                 label_y = value - label_offset
+#                 vertical_alignment = "top"
+
+#             plt.text(
+#                 bar.get_x() + bar.get_width() / 2,
+#                 label_y,
+#                 f"{value:+.4f}",
+#                 ha="center",
+#                 va=vertical_alignment,
+#                 fontsize=8
+#             )
+
+#         plt.tight_layout()
+
+#         plt.savefig(
+#             os.path.join(
+#                 output_dir,
+#                 f"{safe_name(burst_name)}_{info['filename']}"
+#             ),
+#             dpi=200,
+#             bbox_inches="tight"
+#         )
+
+#         plt.close()
 
 
 def save_comparison(outputs, selections, burst_name,
