@@ -11,6 +11,7 @@ import re
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+from scipy.stats import t as t_dist
 from torch.utils.data import DataLoader, Subset
 
 from datasets.burstsr_dataset import BurstSRDataset
@@ -64,41 +65,57 @@ parser.add_argument(
     default=None,
     help="Optional .txt or .csv file containing the burst IDs to evaluate.",
 )
+parser.add_argument(
+    "--plot_from",
+    type=str,
+    default=None,
+    help="Redraw the metric charts from an existing per_burst.csv and exit, without running the model.",
+)
 
 args = parser.parse_args()
 
 
+# Methods drawn in the poster charts, in plotting order. frame0 is the baseline
+# every gain is measured against, so its bar would always be exactly zero.
+PLOT_METHODS = {
+    "gbrs": {"label": "Alg. 1\nGBRS", "color": "#3B6F8F"},
+    "algorithm2": {"label": "Alg. 2\nCentral", "color": "#65A6A1"},
+    "algorithm3": {"label": "Alg. 3\nRefinement", "color": "#D49A57"},
+}
+FALLBACK_COLOR = "#8293A3"
+
+
+def ci95_half_width(values):
+    """Half-width of the 95% t confidence interval of the mean (0 for n < 2)."""
+    n = len(values)
+    if n < 2:
+        return 0.0
+    return float(t_dist.ppf(0.975, n - 1) * np.std(values, ddof=1) / np.sqrt(n))
+
+
 def plot_dataset_metric_summary(experiment_rows, output_dir):
     """
-    Generate clean, poster-ready bar charts comparing average metric
-    improvements relative to the frame-0 baseline.
-
-    Error bars are intentionally omitted for visual clarity.
+    Generate poster-ready bar charts of the mean metric gain over the
+    frame-0 baseline, with 95% confidence intervals of the mean.
     """
     os.makedirs(output_dir, exist_ok=True)
 
-    palette = {
-        "algorithm1": "#3B6F8F",
-        "algorithm2": "#65A6A1",
-        "algorithm3": "#D49A57",
-    }
-
     metrics = {
         "psnr_gain_vs_frame0": {
-            "title": "Average PSNR Improvement",
-            "ylabel": "PSNR Improvement (dB)",
+            "title": "PSNR gain over frame 0",
+            "ylabel": "PSNR gain (dB, higher is better)",
             "filename": "average_psnr_comparison.png",
             "decimals": 3,
         },
         "ssim_gain_vs_frame0": {
-            "title": "Average SSIM Improvement",
-            "ylabel": "SSIM Improvement",
+            "title": "SSIM gain over frame 0",
+            "ylabel": "SSIM gain (higher is better)",
             "filename": "average_ssim_comparison.png",
             "decimals": 4,
         },
         "lpips_improvement_vs_frame0": {
-            "title": "Average LPIPS Improvement",
-            "ylabel": "LPIPS Improvement",
+            "title": "LPIPS reduction over frame 0",
+            "ylabel": "LPIPS reduction (higher is better)",
             "filename": "average_lpips_comparison.png",
             "decimals": 4,
         },
@@ -108,7 +125,7 @@ def plot_dataset_metric_summary(experiment_rows, output_dir):
 
     for row in experiment_rows:
         method = row.get("selection_method")
-        if not method:
+        if not method or method == "frame0":
             continue
 
         if method not in grouped_results:
@@ -136,10 +153,12 @@ def plot_dataset_metric_summary(experiment_rows, output_dir):
                 summary_row[f"{metric}_std"] = (
                     float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
                 )
+                summary_row[f"{metric}_ci95"] = ci95_half_width(values)
                 summary_row[f"{metric}_count"] = len(values)
             else:
                 summary_row[f"{metric}_mean"] = np.nan
                 summary_row[f"{metric}_std"] = np.nan
+                summary_row[f"{metric}_ci95"] = np.nan
                 summary_row[f"{metric}_count"] = 0
         summary_rows.append(summary_row)
 
@@ -149,28 +168,36 @@ def plot_dataset_metric_summary(experiment_rows, output_dir):
         writer.writeheader()
         writer.writerows(summary_rows)
 
-    for metric, info in metrics.items():
-        methods = []
-        means = []
-        colors = []
+    # Known methods in a fixed order, then anything unexpected after them.
+    ordered_methods = [m for m in PLOT_METHODS if m in grouped_results]
+    ordered_methods += [m for m in grouped_results if m not in PLOT_METHODS]
 
-        for method, method_results in grouped_results.items():
-            values = method_results[metric]
+    for metric, info in metrics.items():
+        labels = []
+        means = []
+        errors = []
+        colors = []
+        counts = []
+
+        for method in ordered_methods:
+            values = grouped_results[method][metric]
             if not values:
                 continue
 
-            methods.append(method)
+            style = PLOT_METHODS.get(method, {"label": method, "color": FALLBACK_COLOR})
+            labels.append(style["label"])
+            colors.append(style["color"])
             means.append(float(np.mean(values)))
-            method_key = method.lower().replace("_", "")
-            colors.append(palette.get(method_key, "#8293A3"))
+            errors.append(ci95_half_width(values))
+            counts.append(len(values))
 
-        if not methods:
+        if not labels:
             continue
 
         fig, ax = plt.subplots(figsize=(9, 6))
-        x_positions = np.arange(len(methods))
+        x_positions = np.arange(len(labels))
 
-        bars = ax.bar(
+        ax.bar(
             x_positions,
             means,
             width=0.58,
@@ -178,13 +205,26 @@ def plot_dataset_metric_summary(experiment_rows, output_dir):
             edgecolor="none",
             zorder=3,
         )
+        ax.errorbar(
+            x_positions,
+            means,
+            yerr=errors,
+            fmt="none",
+            ecolor="#333333",
+            elinewidth=1.4,
+            capsize=7,
+            capthick=1.4,
+            zorder=4,
+        )
+        ax.axhline(0, color="#333333", linewidth=1.0, zorder=2)
 
-        for bar, mean in zip(bars, means):
-            offset = 5 if mean >= 0 else -5
+        # Label each bar beyond the end of its error bar.
+        for x, mean, err in zip(x_positions, means, errors):
+            tip = mean + err if mean >= 0 else mean - err
             ax.annotate(
-                f"{mean:.{info['decimals']}f}",
-                xy=(bar.get_x() + bar.get_width() / 2, mean),
-                xytext=(0, offset),
+                f"{mean:+.{info['decimals']}f}",
+                xy=(x, tip),
+                xytext=(0, 6 if mean >= 0 else -6),
                 textcoords="offset points",
                 ha="center",
                 va="bottom" if mean >= 0 else "top",
@@ -192,11 +232,15 @@ def plot_dataset_metric_summary(experiment_rows, output_dir):
                 fontweight="bold",
             )
 
+        count_text = (
+            f"n = {counts[0]} bursts" if len(set(counts)) == 1
+            else "n = " + ", ".join(str(c) for c in counts) + " bursts"
+        )
         ax.set_title(info["title"], fontsize=17, fontweight="bold", pad=20)
         ax.set_ylabel(info["ylabel"], fontsize=12, labelpad=10)
-        ax.set_xlabel("Algorithm", fontsize=12, labelpad=10)
+        ax.set_xlabel(f"Mean ± 95% CI, {count_text}", fontsize=11, labelpad=10)
         ax.set_xticks(x_positions)
-        ax.set_xticklabels(methods, fontsize=11)
+        ax.set_xticklabels(labels, fontsize=11)
 
         ax.grid(axis="y", linestyle="--", linewidth=0.7, alpha=0.25, zorder=0)
         ax.spines["top"].set_visible(False)
@@ -447,5 +491,13 @@ class BurstSR_Test_Network:
 
 
 if __name__ == "__main__":
-    BurstSR_Test_Network(args).test()
+    if args.plot_from is not None:
+        with open(args.plot_from, newline="") as csvfile:
+            rows = list(csv.DictReader(csvfile))
+        plot_dataset_metric_summary(
+            experiment_rows=rows,
+            output_dir=os.path.join(os.path.dirname(os.path.abspath(args.plot_from)), "Dataset_Metric_Plots"),
+        )
+    else:
+        BurstSR_Test_Network(args).test()
 
