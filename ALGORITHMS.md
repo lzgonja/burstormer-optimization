@@ -30,7 +30,6 @@ structure from random noise, aiming to select a sharp and relatively clean
 reference frame.
 
 ### Method
-### Method
 
 This approach adapts the no-reference image quality metric proposed by
 Zhu and Milanfar (2010) for reference-frame selection.
