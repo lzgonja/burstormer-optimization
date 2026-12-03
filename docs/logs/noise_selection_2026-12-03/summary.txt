@@ -1,0 +1,57 @@
+Gain over frame 0 on the same damaged burst, shift-corrected; 20 bursts from ./splits/test.txt. PSNR in dB, SSIM and LPIPS x1e-3, 95% bootstrap over bursts. frame_damage: mean damage level of the frame used as reference.
+
+clean  (frame-0 PSNR 49.16 dB)
+       frame0  PSNR +0.000 [+0.000, +0.000]  SSIM +0.000  LPIPS +0.000  W/L 0/0  frame_damage 0
+         gbrs  PSNR +0.097 [+0.017, +0.194]  SSIM +0.092  LPIPS +0.736  W/L 9/7  frame_damage 0
+   algorithm2  PSNR +0.099 [+0.003, +0.197]  SSIM +0.114  LPIPS +1.294  W/L 11/9  frame_damage 0
+   algorithm3  PSNR -0.099 [-0.159, -0.037]  SSIM -0.185  LPIPS +1.023  W/L 2/18  frame_damage 0
+       frame7  PSNR +0.080 [-0.004, +0.165]  SSIM +0.144  LPIPS +1.129  W/L 12/8  frame_damage 0
+       oracle  PSNR +0.289 [+0.208, +0.373]  SSIM +0.495  LPIPS +1.463  W/L 19/0  frame_damage 0
+
+noise_all_0.001  (frame-0 PSNR 48.02 dB)
+       frame0  PSNR +0.000 [+0.000, +0.000]  SSIM +0.000  LPIPS +0.000  W/L 0/0  frame_damage 0.001
+         gbrs  PSNR +0.074 [-0.111, +0.254]  SSIM -0.088  LPIPS +0.606  W/L 8/8  frame_damage 0.001
+   algorithm2  PSNR +0.114 [+0.000, +0.257]  SSIM +0.180  LPIPS +1.637  W/L 12/8  frame_damage 0.001
+   algorithm3  PSNR -0.050 [-0.112, +0.010]  SSIM -0.226  LPIPS +0.893  W/L 3/17  frame_damage 0.001
+       frame7  PSNR +0.111 [-0.009, +0.256]  SSIM +0.151  LPIPS +1.249  W/L 11/9  frame_damage 0.001
+       oracle  PSNR +0.358 [+0.220, +0.520]  SSIM +0.523  LPIPS +2.014  W/L 17/0  frame_damage 0.001
+
+noise_all_0.003  (frame-0 PSNR 47.02 dB)
+       frame0  PSNR +0.000 [+0.000, +0.000]  SSIM +0.000  LPIPS +0.000  W/L 0/0  frame_damage 0.003
+         gbrs  PSNR +0.026 [-0.119, +0.166]  SSIM +0.127  LPIPS +0.647  W/L 10/7  frame_damage 0.003
+   algorithm2  PSNR +0.014 [-0.114, +0.131]  SSIM +0.127  LPIPS +1.495  W/L 12/8  frame_damage 0.003
+   algorithm3  PSNR -0.006 [-0.086, +0.065]  SSIM +0.065  LPIPS +1.200  W/L 11/9  frame_damage 0.003
+       frame7  PSNR +0.045 [-0.068, +0.163]  SSIM +0.255  LPIPS +1.260  W/L 11/9  frame_damage 0.003
+       oracle  PSNR +0.418 [+0.241, +0.672]  SSIM +1.169  LPIPS +2.055  W/L 19/0  frame_damage 0.003
+
+noise_all_0.01  (frame-0 PSNR 43.57 dB)
+       frame0  PSNR +0.000 [+0.000, +0.000]  SSIM +0.000  LPIPS +0.000  W/L 0/0  frame_damage 0.01
+         gbrs  PSNR -0.367 [-1.051, +0.117]  SSIM -6.204  LPIPS -1.072  W/L 7/11  frame_damage 0.01
+   algorithm2  PSNR -0.198 [-0.829, +0.287]  SSIM -4.907  LPIPS -0.912  W/L 11/9  frame_damage 0.01
+   algorithm3  PSNR +0.626 [+0.286, +1.001]  SSIM +2.202  LPIPS +8.167  W/L 17/3  frame_damage 0.01
+       frame7  PSNR -0.664 [-1.619, +0.126]  SSIM -13.059  LPIPS -2.467  W/L 9/11  frame_damage 0.01
+       oracle  PSNR +0.650 [+0.415, +0.923]  SSIM +3.618  LPIPS +6.728  W/L 20/0  frame_damage 0.01
+
+blur_all_1  (frame-0 PSNR 42.54 dB)
+       frame0  PSNR +0.000 [+0.000, +0.000]  SSIM +0.000  LPIPS +0.000  W/L 0/0  frame_damage 1
+         gbrs  PSNR +0.018 [-0.028, +0.066]  SSIM -0.028  LPIPS +1.017  W/L 6/8  frame_damage 1
+   algorithm2  PSNR -0.040 [-0.115, +0.029]  SSIM -0.265  LPIPS +1.047  W/L 8/10  frame_damage 1
+   algorithm3  PSNR -0.023 [-0.075, +0.032]  SSIM +0.010  LPIPS +0.292  W/L 8/12  frame_damage 1
+       frame7  PSNR -0.086 [-0.150, -0.029]  SSIM -0.543  LPIPS +0.634  W/L 5/15  frame_damage 1
+       oracle  PSNR +0.184 [+0.123, +0.250]  SSIM +0.981  LPIPS +0.647  W/L 19/0  frame_damage 1
+
+noise_mixed  (frame-0 PSNR 45.39 dB)
+       frame0  PSNR +0.000 [+0.000, +0.000]  SSIM +0.000  LPIPS +0.000  W/L 0/0  frame_damage 0.006064
+         gbrs  PSNR +1.649 [+0.552, +2.948]  SSIM +7.642  LPIPS +10.401  W/L 13/5  frame_damage 0.0005615
+   algorithm2  PSNR +1.550 [+0.411, +2.886]  SSIM +5.473  LPIPS +7.616  W/L 12/8  frame_damage 0.003119
+   algorithm3  PSNR +0.462 [-0.020, +1.031]  SSIM +1.894  LPIPS +8.603  W/L 10/10  frame_damage 0.006064
+       frame7  PSNR +0.447 [-0.393, +1.301]  SSIM -4.807  LPIPS +0.644  W/L 10/10  frame_damage 0.006356
+       oracle  PSNR +2.193 [+1.130, +3.441]  SSIM +10.920  LPIPS +19.663  W/L 19/0  frame_damage 0.002484
+
+blur_mixed  (frame-0 PSNR 44.19 dB)
+       frame0  PSNR +0.000 [+0.000, +0.000]  SSIM +0.000  LPIPS +0.000  W/L 0/0  frame_damage 1.1
+         gbrs  PSNR +1.503 [+0.397, +2.684]  SSIM +3.656  LPIPS +20.420  W/L 12/6  frame_damage 0.7416
+   algorithm2  PSNR +0.308 [-0.728, +1.391]  SSIM +1.279  LPIPS +7.051  W/L 12/8  frame_damage 1.073
+   algorithm3  PSNR +0.577 [+0.275, +0.936]  SSIM +3.583  LPIPS +17.675  W/L 17/3  frame_damage 1.1
+       frame7  PSNR +0.576 [-0.686, +1.907]  SSIM +2.359  LPIPS +18.642  W/L 13/7  frame_damage 1.036
+       oracle  PSNR +3.331 [+2.233, +4.447]  SSIM +13.681  LPIPS +68.868  W/L 20/0  frame_damage 0.2129
