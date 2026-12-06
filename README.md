@@ -2,7 +2,7 @@
 
 *University of Toronto, CSC2529: Computational Imaging, Fall 2026*
 
-This project builds on [Burstormer](https://arxiv.org/pdf/2304.01194.pdf) (Dudhane et al., CVPR 2023) [1], a
+This project builds upon the original [Burstormer](https://github.com/akshaydudhane16/Burstormer) implementation (Dudhane et al., CVPR 2023) [1], a
 transformer for burst image restoration. Burstormer aligns every frame of a burst to one reference frame and
 reconstructs the scene as that frame sees it. The released model always uses the first frame. We ask whether a better
 choice of reference, or a refined reference, improves real-world burst super-resolution (BurstSR [2], NTIRE 2021
@@ -88,8 +88,6 @@ Inside each Burstormer box, the network is unchanged:
 flowchart LR
     B["Burst,<br/>reference first"] --> F["Feature<br/>extraction"] --> AL["Deformable alignment<br/>to the reference"] --> FU["Burst feature<br/>fusion"] --> UP["Progressive<br/>upsampling ×8"] --> O["RGB<br/>3×640×640"]
 ```
-
-The full network is shown in [block_diagram.png](block_diagram.png).
 
 ## Results so far
 
