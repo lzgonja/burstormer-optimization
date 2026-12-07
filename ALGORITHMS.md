@@ -7,14 +7,6 @@ This document describes the three reference-frame selection algorithms developed
 
 Our goal is to investigate whether adaptive reference-frame selection can improve Burstormer's reconstruction quality compared to its default selection of frame 0.
 
-### Shared Interface
-
-All three algorithms must follow the same interface:
-
-- **Input:** An image burst containing N frames.
-- **Output:** An integer representing the selected reference-frame index (0 to N-1).
-- **Constraint:** Selection must not rely on ground-truth images or reconstruction metrics.
-
 ---
 
 ## Algorithm 1: Gradient-Based Reference Selection (GBRS)
