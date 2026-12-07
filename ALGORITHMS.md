@@ -3,8 +3,6 @@
 
 This document describes the three reference-frame selection algorithms developed for our Burstormer project.
 
-## Overview
-
 Our goal is to investigate whether adaptive reference-frame selection can improve Burstormer's reconstruction quality compared to its default selection of frame 0.
 
 ---
